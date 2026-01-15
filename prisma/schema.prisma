@@ -1,0 +1,250 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== MERCHANTS =====
+
+model Merchant {
+  id                String    @id @default(cuid())
+  shop              String    @unique // e.g., "store.myshopify.com"
+  shopifyDomain     String    // Full domain
+  email             String
+  accessToken       String    @db.Text // Encrypted
+  scope             String
+  planName          String    @default("starter") // starter, growth, pro
+  subscriptionStatus String   @default("active") // active, cancelled, paused
+  billingCycle      String    @default("monthly") // monthly, annual
+  
+  // Settings
+  defaultCommissionRate Decimal @default(0.10) @db.Decimal(5, 4)
+  autoEnrollCustomers   Boolean @default(true)
+  requireApproval       Boolean @default(false)
+  minPayoutAmount       Decimal @default(50.00) @db.Decimal(10, 2)
+  
+  // Timestamps
+  installedAt       DateTime  @default(now())
+  uninstalledAt     DateTime?
+  lastSyncAt        DateTime?
+  
+  // Relations
+  affiliates        Affiliate[]
+  commissions       Commission[]
+  settings          MerchantSettings?
+  
+  @@index([shop])
+}
+
+model MerchantSettings {
+  id                String   @id @default(cuid())
+  merchantId        String   @unique
+  merchant          Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  // Email templates
+  emailWelcome      String   @db.Text
+  emailSaleMade     String   @db.Text
+  emailPayoutReady  String   @db.Text
+  
+  // Branding
+  logoUrl           String?
+  primaryColor      String   @default("#000000")
+  accentColor       String   @default("#3b82f6")
+  
+  // Social posts templates
+  socialTemplate1   String   @db.Text
+  socialTemplate2   String   @db.Text
+  socialTemplate3   String   @db.Text
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+// ===== AFFILIATES =====
+
+model Affiliate {
+  id                String   @id @default(cuid())
+  merchantId        String
+  merchant          Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  // Identity
+  email             String
+  firstName         String?
+  lastName          String?
+  shopifyCustomerId String?  // If auto-enrolled
+  
+  // Affiliate codes
+  referralCode      String   @unique // e.g., "JOHN123"
+  discountCode      String?  // Shopify discount code
+  referralLink      String   // e.g., "shop.com/?ref=JOHN123"
+  
+  // Commission settings
+  commissionRate    Decimal  @default(0.10) @db.Decimal(5, 4)
+  commissionTier    String   @default("bronze") // bronze, silver, gold
+  
+  // Stats
+  totalSales        Decimal  @default(0) @db.Decimal(10, 2)
+  totalCommission   Decimal  @default(0) @db.Decimal(10, 2)
+  totalPaid         Decimal  @default(0) @db.Decimal(10, 2)
+  orderCount        Int      @default(0)
+  clickCount        Int      @default(0)
+  conversionRate    Decimal  @default(0) @db.Decimal(5, 4)
+  
+  // Status
+  status            String   @default("pending") // pending, active, suspended, deactivated
+  approvedAt        DateTime?
+  suspendedAt       DateTime?
+  
+  // Payment info (optional for manual payouts)
+  paypalEmail       String?
+  stripeAccountId   String?
+  bankDetails       String?  @db.Text
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  lastActiveAt      DateTime?
+  
+  // Relations
+  commissions       Commission[]
+  clicks            Click[]
+  payouts           Payout[]
+  
+  @@unique([merchantId, email])
+  @@index([merchantId, status])
+  @@index([referralCode])
+}
+
+// ===== COMMISSIONS =====
+
+model Commission {
+  id                String    @id @default(cuid())
+  affiliateId       String
+  affiliate         Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  merchantId        String
+  merchant          Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  
+  // Order details
+  orderId           String    // Shopify order ID
+  orderNumber       String    // Human-readable order number (e.g., #1001)
+  orderTotal        Decimal   @db.Decimal(10, 2)
+  
+  // Commission calculation
+  commissionRate    Decimal   @db.Decimal(5, 4)
+  commissionAmount  Decimal   @db.Decimal(10, 2)
+  
+  // Customer info
+  customerId        String?
+  customerEmail     String?
+  
+  // Status workflow: pending → approved → paid
+  status            String    @default("pending") // pending, approved, rejected, paid, refunded
+  rejectionReason   String?
+  
+  // Payout tracking
+  payoutId          String?
+  payout            Payout?   @relation(fields: [payoutId], references: [id])
+  paidAt            DateTime?
+  
+  // Timestamps
+  createdAt         DateTime  @default(now())
+  approvedAt        DateTime?
+  
+  @@index([affiliateId, status])
+  @@index([merchantId, createdAt])
+  @@index([orderId])
+}
+
+// ===== CLICKS & ATTRIBUTION =====
+
+model Click {
+  id                String    @id @default(cuid())
+  affiliateId       String
+  affiliate         Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  
+  // Attribution data
+  referralCode      String
+  ipAddress         String?
+  userAgent         String?   @db.Text
+  referer           String?   @db.Text
+  
+  // Conversion tracking
+  converted         Boolean   @default(false)
+  orderId           String?
+  
+  // Timestamps
+  createdAt         DateTime  @default(now())
+  expiresAt         DateTime  // Cookie expiration
+  
+  @@index([affiliateId, createdAt])
+  @@index([referralCode])
+}
+
+// ===== PAYOUTS =====
+
+model Payout {
+  id                String      @id @default(cuid())
+  affiliateId       String
+  affiliate         Affiliate   @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  
+  // Payout details
+  amount            Decimal     @db.Decimal(10, 2)
+  currency          String      @default("USD")
+  method            String      // paypal, bank_transfer, stripe, manual
+  
+  // Payment info
+  paypalEmail       String?
+  transactionId     String?
+  
+  // Status
+  status            String      @default("pending") // pending, processing, completed, failed
+  failureReason     String?
+  
+  // Timestamps
+  createdAt         DateTime    @default(now())
+  processedAt       DateTime?
+  completedAt       DateTime?
+  
+  // Relations
+  commissions       Commission[]
+  
+  @@index([affiliateId, status])
+}
+
+// ===== SHOPIFY SESSIONS =====
+
+model ShopSession {
+  id                String    @id @default(cuid())
+  shop              String    @unique
+  accessToken       String    @db.Text
+  scope             String
+  expiresAt         DateTime?
+  state             String?
+  onlineAccessInfo  String?   @db.Text
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  @@index([shop])
+}
+
+// ===== WEBHOOK LOGS =====
+
+model WebhookLog {
+  id                String    @id @default(cuid())
+  webhookId         String    @unique // X-Shopify-Webhook-Id header
+  shop              String
+  topic             String
+  payload           Json
+  processed         Boolean   @default(false)
+  error             String?   @db.Text
+  
+  createdAt         DateTime  @default(now())
+  processedAt       DateTime?
+  
+  @@index([shop, topic, createdAt])
+  @@index([webhookId])
+}

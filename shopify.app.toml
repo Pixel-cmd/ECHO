@@ -1,0 +1,37 @@
+# This is the app configuration file
+# Learn more: https://shopify.dev/docs/apps/tools/cli/configuration
+
+name = "Echo"
+# client_id = "your-client-id-from-dashboard"
+application_url = "https://your-app.vercel.app"
+embedded = true
+
+[access_scopes]
+# Use scopes key: https://shopify.dev/docs/api/usage/access-scopes
+scopes = "read_orders,read_customers,write_customers,read_products,write_script_tags,write_discounts"
+
+[auth]
+redirect_urls = [
+  "https://your-app.vercel.app/auth/callback",
+  "https://your-app.vercel.app/auth/shopify/callback"
+]
+
+[webhooks]
+api_version = "2026-01"
+
+# Webhook subscriptions (auto-registered)
+[[webhooks.subscriptions]]
+topics = ["orders/create", "orders/updated", "orders/cancelled", "customers/create"]
+uri = "/api/webhooks"
+
+# Mandatory compliance webhooks
+[[webhooks.subscriptions]]
+topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "/api/webhooks/compliance"
+
+[[webhooks.subscriptions]]
+topics = ["app/uninstalled"]
+uri = "/api/webhooks/lifecycle"
+
+[pos]
+embedded = false

@@ -1,26 +1,95 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Default to Dark Mode aesthetics even without .dark class if specific preference isn't set, 
+     but typically we want to support light/dark or force dark. 
+     For "Techy/Future", we force Dark Mode colors as base. */
+  
+  --background: oklch(0.05 0 0); /* Almost black */
+  --foreground: oklch(0.985 0 0);
+  
+  --card: oklch(0.05 0 0); /* Translucent handled by bg-opacity in components */
+  --card-foreground: oklch(0.985 0 0);
+  
+  --popover: oklch(0.05 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  
+  /* Neon Blue/Purple */
+  --primary: oklch(0.6 0.2 280); /* Bright Purple/Blue */
+  --primary-foreground: oklch(0.985 0 0);
+  
+  --secondary: oklch(0.15 0 0); /* Dark grey */
+  --secondary-foreground: oklch(0.985 0 0);
+  
+  --muted: oklch(0.15 0 0);
+  --muted-foreground: oklch(0.6 0 0);
+  
+  --accent: oklch(0.15 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  
+  --destructive: oklch(0.5 0.2 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  
+  --border: oklch(0.2 0 0);
+  --input: oklch(0.2 0 0);
+  --ring: oklch(0.6 0.2 280);
+  
+  --radius: 0.75rem;
+}
+
+/* We can keep Light Mode support but "Techy" usually implies Dark. 
+   We will make the default :root dark. */
+.light {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.1 0 0);
+  /* ... rest of light mode if needed, but we focus on transparency */
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-primary/30 selection:text-white;
+    /* Add a subtle mesh gradient background here if desired, or in the pages */
+    background-image: radial-gradient(circle at 50% 0%, oklch(0.1 0.1 260 / 0.2), transparent 40%);
+    background-attachment: fixed;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility glass {
+  @apply bg-white/5 backdrop-blur-lg border border-white/10 shadow-xl;
+}
+
+@utility glass-card {
+  @apply bg-black/40 backdrop-blur-md border border-white/10 shadow-lg hover:border-primary/50 transition-colors duration-300;
 }
